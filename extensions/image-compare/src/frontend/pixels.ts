@@ -1,4 +1,4 @@
-/** 浏览器侧的像素读写：URL → RGBA、RGBA → PNG。纯比对逻辑在 compare.ts，这里只碰 DOM。 */
+/** 浏览器侧的像素读写：URL → RGBA、缩放对齐、RGBA → PNG / Canvas 绘制。纯比对逻辑在 compare.ts，这里只碰 DOM。 */
 import type { RgbaImage } from "./compare.js";
 
 /** 浏览器画布的保守上限：单边 16384、总面积约 1 亿像素（再大 Safari/移动端会静默失败）。 */
@@ -33,6 +33,40 @@ export async function decodeImage(url: string, signal?: AbortSignal): Promise<Rg
   }
 }
 
+/** 将 RGBA 像素按高质量插值缩放到目标尺寸（仅在用户显式选择缩放对齐时调用）。 */
+export function resizeImage(image: RgbaImage, targetWidth: number, targetHeight: number): RgbaImage {
+  if (image.width === targetWidth && image.height === targetHeight) return image;
+  if (!fitsCanvas(targetWidth, targetHeight)) {
+    throw new Error(`目标尺寸过大（${targetWidth}×${targetHeight}），超出浏览器画布上限`);
+  }
+  const source = new OffscreenCanvas(image.width, image.height);
+  const sctx = source.getContext("2d");
+  if (!sctx) throw new Error("无法创建画布上下文");
+  const srcPixels = new Uint8ClampedArray(image.data.length);
+  srcPixels.set(image.data);
+  sctx.putImageData(new ImageData(srcPixels, image.width, image.height), 0, 0);
+
+  const dest = new OffscreenCanvas(targetWidth, targetHeight);
+  const dctx = dest.getContext("2d", { willReadFrequently: true });
+  if (!dctx) throw new Error("无法创建画布上下文");
+  dctx.imageSmoothingEnabled = true;
+  dctx.imageSmoothingQuality = "high";
+  dctx.drawImage(source, 0, 0, targetWidth, targetHeight);
+  const { data } = dctx.getImageData(0, 0, targetWidth, targetHeight);
+  return { width: targetWidth, height: targetHeight, data };
+}
+
+/** 把 RGBA 绘制到可见 `<canvas>`，供对比弹窗实时预览。 */
+export function drawRgbaToCanvas(canvas: HTMLCanvasElement, image: RgbaImage): void {
+  if (canvas.width !== image.width) canvas.width = image.width;
+  if (canvas.height !== image.height) canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const pixels = new Uint8ClampedArray(image.data.length);
+  pixels.set(image.data);
+  context.putImageData(new ImageData(pixels, image.width, image.height), 0, 0);
+}
+
 export async function encodePng(image: RgbaImage): Promise<Blob> {
   if (!fitsCanvas(image.width, image.height)) throw new Error(`对比图过大（${image.width}×${image.height}）`);
   const canvas = new OffscreenCanvas(image.width, image.height);
@@ -42,63 +76,4 @@ export async function encodePng(image: RgbaImage): Promise<Blob> {
   pixels.set(image.data);
   context.putImageData(new ImageData(pixels, image.width, image.height), 0, 0);
   return canvas.convertToBlob({ type: "image/png" });
-}
-
-export type Captioned = { blob: Blob; width: number; height: number };
-
-/** 按画布实际宽度折行：中文没有空格，逐字贪心。 */
-function wrapLine(context: OffscreenCanvasRenderingContext2D, line: string, maxWidth: number): string[] {
-  const out: string[] = [];
-  let current = "";
-  for (const ch of line) {
-    if (current && context.measureText(current + ch).width > maxWidth) {
-      out.push(current);
-      current = ch;
-    } else {
-      current += ch;
-    }
-  }
-  out.push(current);
-  return out;
-}
-
-/**
- * 把图片和说明文字合成一张 PNG：图片在上，文字在下（没有图片时只有文字卡片）。
- * 对比节点是一个图片节点，结论画在图片下面，就不需要另开文字节点。
- * 加上文字后超出画布上限时放弃文字，只保留图片（完整结论仍写在 nodeData 里）。
- */
-export async function encodeWithCaption(image: RgbaImage | null, lines: readonly string[], cardWidth = 960): Promise<Captioned & { captioned: boolean }> {
-  const width = image?.width ?? cardWidth;
-  const fontSize = Math.max(14, Math.round(width / 64));
-  const pad = Math.round(fontSize * 0.9);
-  const lineHeight = Math.round(fontSize * 1.5);
-  const font = `${fontSize}px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif`;
-
-  const probe = new OffscreenCanvas(1, 1).getContext("2d");
-  if (!probe) throw new Error("无法创建画布上下文");
-  probe.font = font;
-  const wrapped = lines.flatMap((line) => wrapLine(probe, line, width - pad * 2));
-  const captionHeight = pad * 2 + wrapped.length * lineHeight;
-  const imageHeight = image?.height ?? 0;
-
-  const withCaption = fitsCanvas(width, imageHeight + captionHeight);
-  if (!withCaption && !image) throw new Error("说明文字过长");
-  const height = withCaption ? imageHeight + captionHeight : imageHeight;
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("无法创建画布上下文");
-  if (image) {
-    const pixels = new Uint8ClampedArray(image.data.length);
-    pixels.set(image.data);
-    context.putImageData(new ImageData(pixels, image.width, image.height), 0, 0);
-  }
-  if (withCaption) {
-    context.fillStyle = "#f4f6f5";
-    context.fillRect(0, imageHeight, width, captionHeight);
-    context.fillStyle = "#1f2a27";
-    context.font = font;
-    context.textBaseline = "middle";
-    wrapped.forEach((line, i) => context.fillText(line, pad, imageHeight + pad + i * lineHeight + lineHeight / 2));
-  }
-  return { blob: await canvas.convertToBlob({ type: "image/png" }), width, height, captioned: withCaption };
 }

@@ -1,0 +1,709 @@
+/* 图片对比扩展样式：只消费宿主主题变量，兼容浅色与暗色主题。 */
+
+/* ------------------------------------------------------------------
+ * 画布节点浮层（锚定对比节点卡片内部）
+ * ------------------------------------------------------------------ */
+.ic-node {
+  position: fixed;
+  z-index: 20;
+  transform-origin: top left;
+  pointer-events: none;
+  box-sizing: border-box;
+  font-family: var(--app-font);
+}
+
+.ic-node__surface {
+  position: absolute;
+  inset: 52px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.ic-node__surface--empty,
+.ic-node__surface--error {
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--app-canvas-node-surface, var(--app-web-surface));
+  color: var(--app-web-text-primary);
+  pointer-events: auto;
+}
+
+.ic-node__surface--error {
+  border: 1px solid var(--app-status-warning-soft);
+  background: var(--app-status-warning-background);
+}
+
+.ic-node__surface--error.is-danger {
+  border-color: var(--app-status-danger-soft);
+  background: var(--app-status-danger-background);
+}
+
+.ic-node__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--app-web-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ic-node__empty svg {
+  opacity: 0.65;
+}
+
+.ic-node__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  text-align: center;
+}
+
+.ic-node__error-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-status-warning);
+}
+
+.ic-node__surface--error.is-danger .ic-node__error-head {
+  color: var(--app-status-danger);
+}
+
+.ic-node__error-meta {
+  font-size: 11px;
+  color: var(--app-web-text-primary);
+  line-height: 1.35;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ic-node__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ic-node__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--app-web-border);
+  border-radius: 6px;
+  background: var(--app-web-panel);
+  color: var(--app-web-text-primary);
+  font: 11px/1 var(--app-font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ic-node__btn:hover {
+  background: var(--app-web-subtle);
+  border-color: var(--app-web-border-strong);
+}
+
+.ic-node__btn--primary {
+  border-color: transparent;
+  background: var(--app-interaction-accent);
+  color: var(--app-interaction-on-accent);
+}
+
+.ic-node__btn--primary:hover {
+  background: var(--app-interaction-accent-hover);
+  border-color: transparent;
+}
+
+.ic-node__surface--ready {
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.ic-node__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  background: color-mix(in srgb, var(--app-web-panel) 88%, transparent);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid var(--app-web-border);
+  color: var(--app-web-text-primary);
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.ic-node__footer-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ic-node__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--app-status-success);
+}
+
+.ic-node__dot.is-diff {
+  background: var(--app-status-danger);
+}
+
+.ic-node__tag {
+  flex: none;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--app-status-warning-background);
+  color: var(--app-status-warning);
+  font-size: 10px;
+}
+
+.ic-node__open-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--app-interaction-accent);
+  font: 11px/1 var(--app-font);
+  cursor: pointer;
+}
+
+.ic-node__open-link:hover {
+  background: var(--app-interaction-accent-soft);
+}
+
+/* ------------------------------------------------------------------
+ * 动作栏设置浮层
+ * ------------------------------------------------------------------ */
+.ic-settings {
+  width: 268px;
+  padding: 12px;
+  border: 1px solid var(--app-web-border);
+  border-radius: 12px;
+  background: var(--app-web-panel);
+  color: var(--app-web-text-primary);
+  box-shadow: 0 12px 28px var(--app-web-shadow);
+  font-family: var(--app-font);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform: translateY(calc(-100% - 48px));
+}
+
+.ic-settings__row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ic-settings__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--app-web-text-muted);
+}
+
+.ic-settings__value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--app-web-text-primary);
+  font-weight: 600;
+}
+
+.ic-settings__slider {
+  width: 100%;
+  accent-color: var(--app-interaction-accent);
+  cursor: pointer;
+}
+
+.ic-settings__order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--app-web-border);
+  border-radius: 8px;
+  background: var(--app-web-subtle);
+  font-size: 12px;
+}
+
+.ic-settings__pair {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ic-settings__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--app-web-border);
+}
+
+/* ------------------------------------------------------------------
+ * 交互式对比弹窗
+ * ------------------------------------------------------------------ */
+.ic-dialog {
+  width: min(1080px, 92vw);
+  max-width: min(1080px, 92vw);
+  height: min(760px, 88vh);
+  max-height: min(760px, 88vh);
+}
+
+.ic-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ic-dialog__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+}
+
+.ic-dialog__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ic-dialog__threshold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 30px;
+  border: 1px solid var(--app-web-border);
+  border-radius: 8px;
+  background: var(--app-web-subtle);
+  font-size: 12px;
+  color: var(--app-web-text-muted);
+}
+
+.ic-dialog__threshold input[type="range"] {
+  width: 96px;
+  accent-color: var(--app-interaction-accent);
+  cursor: pointer;
+}
+
+.ic-dialog__threshold-num {
+  width: 24px;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--app-web-text-primary);
+  font-weight: 600;
+}
+
+.ic-dialog__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--app-web-text-primary);
+}
+
+.ic-dialog__mismatch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--app-status-warning-soft);
+  border-radius: 8px;
+  background: var(--app-status-warning-background);
+  color: var(--app-web-text-primary);
+  font-size: 12px;
+  flex: none;
+}
+
+.ic-dialog__mismatch-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ic-dialog__mismatch-info svg {
+  color: var(--app-status-warning);
+  flex: none;
+}
+
+.ic-dialog__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--app-web-panel);
+  border: 1px solid var(--app-web-border);
+  color: var(--app-web-text-primary);
+}
+
+.ic-dialog__workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 276px;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ic-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--app-web-border);
+  border-radius: 10px;
+  background: var(--app-web-subtle);
+  overflow: hidden;
+  padding: 12px;
+}
+
+.ic-stage__canvas {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px var(--app-web-shadow);
+}
+
+.ic-stage__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 400px;
+  text-align: center;
+  color: var(--app-web-text-primary);
+  font-size: 13px;
+}
+
+.ic-stage__state-sub {
+  font-size: 12px;
+  color: var(--app-web-text-muted);
+}
+
+.ic-stage__state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* 卷帘对比 */
+.ic-swipe {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  user-select: none;
+  touch-action: none;
+  cursor: ew-resize;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px var(--app-web-shadow);
+}
+
+.ic-swipe__base {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ic-swipe__top {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.ic-swipe__divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.ic-swipe__handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--app-web-panel);
+  color: var(--app-web-text-primary);
+  border: 1px solid var(--app-web-border-strong);
+  box-shadow: 0 2px 10px var(--app-web-shadow);
+  display: grid;
+  place-items: center;
+}
+
+.ic-swipe__pill {
+  position: absolute;
+  top: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(16, 24, 20, 0.72);
+  color: #ffffff;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.ic-swipe__pill--a { left: 10px; }
+.ic-swipe__pill--b { right: 10px; }
+
+/* 并排对比 */
+.ic-side-by-side {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.ic-side-by-side__pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ic-side-by-side__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--app-web-text-muted);
+  flex: none;
+}
+
+.ic-side-by-side__frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--app-web-surface);
+  border: 1px solid var(--app-web-border);
+  overflow: hidden;
+  padding: 6px;
+}
+
+.ic-side-by-side__frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* 右侧数据栏 */
+.ic-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--app-web-border);
+  border-radius: 10px;
+  background: var(--app-web-surface);
+}
+
+.ic-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ic-metric {
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--app-web-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ic-metric__label {
+  font-size: 11px;
+  color: var(--app-web-text-muted);
+}
+
+.ic-metric__val {
+  font-size: 14px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--app-web-text-primary);
+}
+
+.ic-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ic-section__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-web-text-primary);
+}
+
+.ic-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ic-hist__row {
+  display: grid;
+  grid-template-columns: 36px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-web-text-primary);
+  font: 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ic-hist__row:hover {
+  background: var(--app-web-subtle);
+}
+
+.ic-hist__row.is-active {
+  border-color: var(--app-interaction-accent);
+  background: var(--app-interaction-accent-soft);
+}
+
+.ic-hist__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--app-web-border);
+  overflow: hidden;
+}
+
+.ic-hist__fill {
+  height: 100%;
+  background: var(--app-interaction-accent);
+  border-radius: 999px;
+}
+
+.ic-regions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ic-region {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--app-web-border);
+  border-radius: 6px;
+  background: var(--app-web-panel);
+  color: var(--app-web-text-primary);
+  font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ic-region:hover,
+.ic-region.is-active {
+  border-color: var(--app-interaction-accent);
+  background: var(--app-interaction-accent-soft);
+}
+
+.ic-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.ic-dialog__status {
+  font-size: 12px;
+  color: var(--app-web-text-muted);
+}
+
+.ic-dialog__status.is-error {
+  color: var(--app-status-danger);
+}
+
+.ic-dialog__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}

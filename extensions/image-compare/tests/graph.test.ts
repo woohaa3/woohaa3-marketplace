@@ -68,13 +68,13 @@ describe("resolveInputs", () => {
 
   it("fewer than two inputs explains how many", () => {
     const r = resolveInputs(canvas({ edges: [["a", "cmp"]] }), "cmp");
-    assert.deepEqual(r, { ok: false, reason: "需要连入两张图片（现在 1 张）" });
-    assert.deepEqual(resolveInputs(canvas({ edges: [] }), "cmp"), { ok: false, reason: "需要连入两张图片（现在 0 张）" });
+    assert.deepEqual(r, { ok: false, reason: "需要连入两张图片（现在 1 张）", connectedCount: 1 });
+    assert.deepEqual(resolveInputs(canvas({ edges: [] }), "cmp"), { ok: false, reason: "需要连入两张图片（现在 0 张）", connectedCount: 0 });
   });
 
   it("more than two inputs is refused rather than guessing", () => {
     const r = resolveInputs(canvas({ edges: [["a", "cmp"], ["b", "cmp"], ["c", "cmp"]] }), "cmp");
-    assert.deepEqual(r, { ok: false, reason: "只能连入两张图片（现在 3 张）" });
+    assert.deepEqual(r, { ok: false, reason: "只能连入两张图片（现在 3 张）", connectedCount: 3 });
   });
 
   it("ignores non-image sources, the node's own outputs and duplicate edges", () => {
@@ -90,7 +90,48 @@ describe("resolveInputs", () => {
     const c = canvas();
     delete (c.nodeData as Record<string, unknown>).b;
     const r = resolveInputs(c, "cmp");
-    assert.deepEqual(r, { ok: false, reason: "「b」还没有图片产物" });
+    assert.deepEqual(r, { ok: false, reason: "「b」还没有图片产物", connectedCount: 2 });
+  });
+
+  it("honors persisted options.swap and explicit override", () => {
+    const c = canvas({
+      nodeData: {
+        cmp: { imageCompare: { schemaVersion: 1, options: { swap: true, threshold: 15, resizeStrategy: "match-a" } } },
+        a: { outputAssetId: "asset-a", title: "猫A" },
+        b: { outputAssetId: "asset-b", title: "狗B" }
+      }
+    });
+    const swapped = resolveInputs(c, "cmp");
+    assert.ok(swapped.ok);
+    assert.deepEqual(swapped.sources.map((s) => s.nodeId), ["b", "a"]);
+    const unswapped = resolveInputs(c, "cmp", { swap: false });
+    assert.ok(unswapped.ok);
+    assert.deepEqual(unswapped.sources.map((s) => s.nodeId), ["a", "b"]);
+  });
+
+  it("parses persisted summary and error state", () => {
+    const parsed = readCompareState({
+      imageCompare: {
+        schemaVersion: 1,
+        options: { threshold: 20, resizeStrategy: "match-b" },
+        error: {
+          code: "size-mismatch",
+          message: "尺寸不一致",
+          aSize: { width: 2496, height: 1664 },
+          bSize: { width: 1248, height: 832 }
+        }
+      }
+    });
+    assert.deepEqual(parsed, {
+      schemaVersion: 1,
+      options: { threshold: 20, resizeStrategy: "match-b" },
+      error: {
+        code: "size-mismatch",
+        message: "尺寸不一致",
+        aSize: { width: 2496, height: 1664 },
+        bSize: { width: 1248, height: 832 }
+      }
+    });
   });
 
   it("an input whose asset is not an image is refused", () => {

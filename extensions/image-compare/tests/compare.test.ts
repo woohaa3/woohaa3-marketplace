@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { captionLines, compareImages, describeReport, ImageSizeMismatchError, type RgbaImage } from "../src/frontend/compare.ts";
+import {
+  analyzeDiffMap,
+  captionLines,
+  compareImages,
+  computeDiffMap,
+  computeResultNodeSize,
+  describeReport,
+  ImageSizeMismatchError,
+  isSameAspectRatio,
+  resolveTargetSize,
+  type RgbaImage
+} from "../src/frontend/compare.ts";
 import { renderComparison } from "../src/frontend/render.ts";
 
 function solid(width: number, height: number, rgba: [number, number, number, number]): RgbaImage {
@@ -154,5 +165,60 @@ describe("renderComparison", () => {
     assert.deepEqual(px(0, 0), [30, 30, 30, 255]);
     // 包围框向外扩 2 像素：区域左边界 x=8 → 框在 x=6、7。
     assert.deepEqual(px(6, 5), [255, 214, 0, 255]);
+  });
+
+  it("supports hiding boxes and highlighting a single region", () => {
+    const a = solid(24, 12, [100, 100, 100, 255]);
+    const b = solid(24, 12, [100, 100, 100, 255]);
+    paint(b, 8, 4, 12, 8, [255, 255, 255, 255]);
+    const res = compareImages(a, b);
+    const noBox = renderComparison(b, res, { showBoxes: false });
+    const pxNoBox = Array.from(noBox.data.slice((5 * 24 + 6) * 4, (5 * 24 + 6) * 4 + 4));
+    assert.deepEqual(pxNoBox, [30, 30, 30, 255]);
+    const highlighted = renderComparison(b, res, { showBoxes: false, highlightRegionIndex: 0 });
+    const pxHi = Array.from(highlighted.data.slice((5 * 24 + 6) * 4, (5 * 24 + 6) * 4 + 4));
+    assert.deepEqual(pxHi, [56, 224, 196, 255]);
+  });
+});
+
+describe("size helpers & cached diff map", () => {
+  it("detects identical aspect ratios like 2496x1664 vs 1248x832", () => {
+    assert.equal(isSameAspectRatio({ width: 2496, height: 1664 }, { width: 1248, height: 832 }), true);
+    assert.equal(isSameAspectRatio({ width: 1000, height: 1000 }, { width: 1000, height: 500 }), false);
+  });
+
+  it("resolves target size according to resize strategy", () => {
+    const a = { width: 2496, height: 1664 };
+    const b = { width: 1248, height: 832 };
+    assert.equal(resolveTargetSize(a, b, "none"), null);
+    assert.deepEqual(resolveTargetSize(a, b, "match-a"), a);
+    assert.deepEqual(resolveTargetSize(a, b, "match-b"), b);
+    assert.deepEqual(resolveTargetSize(a, a, "none"), a);
+  });
+
+  it("clamps result node height above host minimum 64 even for ultra-wide images", () => {
+    const size = computeResultNodeSize(720, 960, 74);
+    assert.equal(size.width, 720);
+    assert.equal(size.height, 64);
+    const normal = computeResultNodeSize(360, 2496, 1664);
+    assert.deepEqual(normal, { width: 360, height: 240 });
+  });
+
+  it("re-analyzes cached diffMap with new threshold and records resized metadata", () => {
+    const a = solid(10, 10, [10, 10, 10, 255]);
+    const b = solid(10, 10, [10, 10, 10, 255]);
+    paint(b, 0, 0, 5, 5, [30, 10, 10, 255]); // diff = 20
+    const resized = {
+      fromA: { width: 20, height: 20 },
+      fromB: { width: 10, height: 10 },
+      target: { width: 10, height: 10 },
+      strategy: "match-b" as const
+    };
+    const map = computeDiffMap(a, b, resized);
+    const strict = analyzeDiffMap(map, { threshold: 25 });
+    const sensitive = analyzeDiffMap(map, { threshold: 10 });
+    assert.equal(strict.report.changedPixels, 0);
+    assert.equal(sensitive.report.changedPixels, 25);
+    assert.match(describeReport(sensitive.report, { a: "A", b: "B" }), /已缩放对齐/);
   });
 });

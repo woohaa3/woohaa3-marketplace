@@ -71,6 +71,37 @@ describe("图片聚焦目标", () => {
     expect(isImageFocusTarget(null, "node-1")).toBe(false);
   });
 
+  it("SVG 矢量图片节点不纳入 PhotoCraft 原位位图编辑", () => {
+    const svgCanvas = {
+      id: "canvas-1",
+      document: { nodes: [{ id: "node-svg", type: "image" }, { id: "node-png", type: "image" }], edges: [] },
+      nodeData: {
+        "node-svg": { outputAssetId: "asset-svg" },
+        "node-png": { outputAssetId: "asset-png" }
+      },
+      assets: [
+        {
+          id: "asset-svg",
+          status: "ready",
+          mediaKind: "image",
+          url: "/api/media/generation-outputs/aaa.svg",
+          metadata: { contentType: "image/svg+xml" }
+        },
+        {
+          id: "asset-png",
+          status: "ready",
+          mediaKind: "image",
+          url: "/api/media/generation-outputs/bbb.png",
+          metadata: { contentType: "image/png" }
+        }
+      ]
+    };
+    expect(isImageFocusTarget(svgCanvas, "node-svg")).toBe(false);
+    expect(resolveImageFocusImage(svgCanvas, "node-svg")).toBeNull();
+    expect(isImageFocusTarget(svgCanvas, "node-png")).toBe(true);
+    expect(imageFocusTargetIds(svgCanvas)).toEqual(["node-png"]);
+  });
+
   it("可聚焦节点能取出要喂给 PhotoCraft 的素材地址与文件名", () => {
     expect(resolveImageFocusImage(canvasWith(), "node-1")).toEqual({
       url: "/api/media/canvas-1/asset-1.png?canvas=canvas-1",

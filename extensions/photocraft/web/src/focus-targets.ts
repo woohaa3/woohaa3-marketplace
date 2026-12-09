@@ -131,6 +131,11 @@ function focusedAsset(canvas: unknown, nodeId: string): FocusCanvas["assets"][nu
   const asset = value.assets.find((candidate) => candidate.id === outputId);
   if (!asset || asset.status !== "ready" || asset.mediaKind !== "image") return null;
 
+  // PhotoCraft 是位图编辑器，保存写回会扁平化为 PNG；排除 SVG 节点以避免覆写矢量原件。
+  const rawType = asset.metadata?.contentType ?? asset.contentType ?? "";
+  const contentType = rawType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (contentType === "image/svg+xml") return null;
+
   return hasControlledMediaUrl(asset.url) ? asset : null;
 }
 

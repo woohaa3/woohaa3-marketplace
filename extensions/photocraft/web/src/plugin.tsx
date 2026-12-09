@@ -80,7 +80,20 @@ export function createPhotoCraftExtension(options: PhotoCraftWebPluginOptions = 
       const surface = acquire();
       return <WorkspaceTarget owner={surface} canvasId={canvasId} nodeId={nodeId} image={image} />;
     };
-    const removeFocus = ctx.slots.register("canvas.focus-workspace", { id: "photocraft-focus", owner: "photocraft", kind: "image", exclusive: true, available: () => true, layout: { chromeOwner: "workspace" }, render });
+    const removeFocus = ctx.slots.register("canvas.focus-workspace", {
+      id: "photocraft-focus",
+      owner: "photocraft",
+      kind: "image",
+      exclusive: true,
+      available: () => true,
+      matchesFocus: ({ canvas, focus }) => {
+        const nodeId = focus?.nodeId;
+        if (!nodeId) return false;
+        return isImageFocusTarget(canvas ?? ctx.canvasState.getWorkingCanvas(), nodeId);
+      },
+      layout: { chromeOwner: "workspace" },
+      render
+    });
     const removeDocument = ctx.slots.register("canvas.document-workspace", { id: "photocraft-document", owner: "photocraft", isAvailable: () => true, layout: { chromeOwner: "workspace" }, render });
     ctx.effect(() => () => {
       detachPage?.(); unsubscribe(); ctx.canvasRuntime.setImageFocusTexture(null); ctx.canvasRuntime.setImageFocus(null);
